@@ -5,7 +5,6 @@ from dataclasses import dataclass
 import os
 import platform
 from pathlib import Path
-from typing import Optional
 
 
 def _get_str(name: str, default: str = "") -> str:
@@ -36,19 +35,18 @@ def _get_bool(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "y", "on"}
 
 
-def _get_optional_int(name: str, default: Optional[int] = None) -> Optional[int]:
-    value = os.getenv(name)
-    if value is None or value.strip() == "":
-        return default
-    return int(value)
-
-
 def _default_llama_n_gpu_layers() -> int:
     """Return a reasonable GPU offload default for the local LLM runtime."""
 
     if platform.system() == "Darwin" and platform.machine() == "arm64":
         return -1
     return 20
+
+
+def _is_apple_silicon() -> bool:
+    """Return True when running on Apple Silicon hardware."""
+
+    return platform.system() == "Darwin" and platform.machine() == "arm64"
 
 
 @dataclass
@@ -67,14 +65,14 @@ class Settings:
     llama_low_vram: bool = True              # reduce Metal VRAM usage
 
     # MLX local model directory. Relative paths are resolved under ~/models.
-    mlx_model_path: str = "Qwen2.5-7B-Instruct-4bit"
+    mlx_model_path: str = "Qwen2.5-7B-Instruct-1M-4bit" # OLD: "Qwen2.5-7B-Instruct-4bit"
 
     # External LLM (OpenAI-compatible endpoint). Used when USE_EXTERNAL_AI=true.
     llm_server_url: str = "http://127.0.0.1:8001/v1"
     llm_server_api_key: str = ""
     llm_server_model: str = "local-llm"
     external_base_url: str = "https://inference.do-ai.run/v1/chat/completions"
-    external_model: str = "llama3-8b-instruct"
+    external_model: str = "Qwen2.5-7B-Instruct-1M"
 
     # Server
     server_host: str = "0.0.0.0"
@@ -86,9 +84,12 @@ def load_settings() -> Settings:
 
     external_ai = os.getenv("USE_EXTERNAL_AI", "false").lower() in ("1", "true", "yes", "on")
 
-    llm_runtime = _get_str("LLM_RUNTIME", Settings.llm_runtime).strip().lower()
-    if llm_runtime not in {"gguf", "mlx"}:
+    llm_runtime = _get_str("LLM_RUNTIME", "").strip().lower()
+    if llm_runtime in {"gguf", "mlx"}:
         llm_runtime = Settings.llm_runtime
+    else:
+        if _is_apple_silicon():
+            llm_runtime = "mlx"
 
     llm_server_url = os.getenv("LLM_SERVER_URL", Settings.llm_server_url)
     if external_ai:
