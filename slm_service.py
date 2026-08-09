@@ -10,6 +10,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from flask import Flask, jsonify, request
 
+from llama_cpp import Llama
+
+from mlx_lm import load
+from mlx_lm import generate
+from mlx_lm.sample_utils import make_sampler
+
 from common.config import Settings, load_settings
 from common.logging import get_logger
 
@@ -52,7 +58,6 @@ def _load_local_llm() -> Any:
 
 def _load_local_gguf_llm(settings: Settings) -> Any:
     """Load and cache the local llama.cpp model for serving."""
-    from llama_cpp import Llama
 
     model_path = _resolve_local_model_path(settings.llama_model_path)
     LOGGER.info("Loading GGUF model from %s", model_path)
@@ -86,8 +91,6 @@ def _load_local_mlx_llm(settings: Settings) -> Tuple[Any, Any]:
     """Load and cache the local MLX model and tokenizer for serving."""
     if not _is_apple_silicon():
         raise RuntimeError("LLM_RUNTIME=mlx is only supported on Apple Silicon.")
-
-    from mlx_lm import load
 
     model_path = _resolve_local_model_path(settings.mlx_model_path)
     LOGGER.info("Loading MLX model from %s", model_path)
@@ -209,8 +212,6 @@ def _run_mlx_chat_completion(
     max_tokens: int,
 ) -> Tuple[str, Dict[str, Any]]:
     """Generate a chat completion with mlx-lm."""
-    from mlx_lm import generate
-    from mlx_lm.sample_utils import make_sampler
 
     model, tokenizer = _load_local_llm()
     prompt = _build_mlx_prompt(tokenizer, messages)
